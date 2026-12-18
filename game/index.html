@@ -1,0 +1,875 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ember Duel — Original Fantasy Card Game</title>
+<style>
+  *{box-sizing:border-box}
+  [hidden]{display:none!important}
+  :root{
+    --ink:#fff7e8;--muted:#d8c7aa;--gold:#ffc857;--ember:#ff6b35;--teal:#37d6c4;
+    --panel:rgba(24,17,35,.86);--panel2:rgba(54,35,61,.88);--line:rgba(255,200,87,.38);
+    --good:#69e58a;--bad:#ff5d73;--blue:#62b6ff;
+  }
+  html,body{margin:0;min-height:100%;background:#100b18;color:var(--ink);font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+  body{
+    min-height:100vh;overflow-x:hidden;
+    background:
+      radial-gradient(circle at 18% 8%,rgba(255,107,53,.34),transparent 34rem),
+      radial-gradient(circle at 84% 16%,rgba(55,214,196,.22),transparent 30rem),
+      radial-gradient(circle at 50% 105%,rgba(124,58,237,.34),transparent 38rem),
+      linear-gradient(145deg,#160d22,#090711 62%,#170d16);
+  }
+  button{font:inherit;color:inherit}
+  button:focus-visible{outline:3px solid var(--teal);outline-offset:3px}
+  .app{width:min(1280px,100%);min-height:800px;margin:0 auto;padding:18px 22px 20px;position:relative}
+  .topbar{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:12px}
+  .brand{display:flex;align-items:center;gap:12px;min-width:0}
+  .sigil{width:48px;height:48px;border-radius:15px;display:grid;place-items:center;font-size:28px;background:linear-gradient(145deg,#ff8a3d,#c62828);box-shadow:0 10px 28px rgba(255,107,53,.35),inset 0 1px rgba(255,255,255,.45)}
+  .brand h1{font-family:Georgia,"Times New Roman",serif;font-size:31px;line-height:1;margin:0;letter-spacing:.02em}
+  .brand p{margin:4px 0 0;color:var(--muted);font-size:13px}
+  .controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+  .btn{border:1px solid var(--line);background:linear-gradient(180deg,rgba(255,255,255,.12),rgba(255,255,255,.04));border-radius:999px;padding:9px 15px;cursor:pointer;font-weight:750;box-shadow:0 8px 22px rgba(0,0,0,.24);transition:transform .15s,border-color .15s,background .15s}
+  .btn:hover{transform:translateY(-1px);border-color:var(--gold)}
+  .btn.primary{background:linear-gradient(180deg,#ffb347,#f4512f);border-color:#ffd08a;color:#2b1005}
+  .btn:disabled{opacity:.45;cursor:not-allowed;transform:none}
+  .arena{
+    position:relative;border:1px solid rgba(255,200,87,.28);border-radius:30px;padding:16px 18px 14px;
+    background:
+      linear-gradient(rgba(255,255,255,.025) 1px,transparent 1px),
+      linear-gradient(90deg,rgba(255,255,255,.025) 1px,transparent 1px),
+      radial-gradient(ellipse at center,rgba(112,54,38,.54),rgba(31,20,43,.94) 68%);
+    background-size:44px 44px,44px 44px,100% 100%;
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,.04),inset 0 0 90px rgba(0,0,0,.55),0 24px 70px rgba(0,0,0,.42);
+  }
+  .arena:before{content:"";position:absolute;inset:12px;border:1px solid rgba(255,200,87,.13);border-radius:23px;pointer-events:none}
+  .hero-row{display:grid;grid-template-columns:250px 1fr 250px;gap:14px;align-items:stretch;position:relative;z-index:1}
+  .hero{
+    border:1px solid var(--line);border-radius:20px;padding:12px 14px;background:linear-gradient(160deg,rgba(255,255,255,.11),rgba(0,0,0,.22));
+    display:flex;gap:12px;align-items:center;min-height:92px;box-shadow:0 12px 28px rgba(0,0,0,.25)
+  }
+  .hero.enemy{border-color:rgba(255,93,115,.45)}
+  .hero.player{border-color:rgba(105,229,138,.42)}
+  .hero.targetable{cursor:pointer;box-shadow:0 0 0 3px rgba(255,93,115,.65),0 0 34px rgba(255,93,115,.45)}
+  .avatar{width:62px;height:62px;flex:0 0 62px;border-radius:50%;display:grid;place-items:center;font-size:34px;background:radial-gradient(circle at 35% 25%,#ffe2a8,#f4512f 58%,#6d1717);border:2px solid rgba(255,255,255,.55)}
+  .hero.player .avatar{background:radial-gradient(circle at 35% 25%,#d9fff4,#159a8c 58%,#123f5d)}
+  .hero h2{font-size:18px;margin:0 0 3px}
+  .hero .sub{color:var(--muted);font-size:12px;margin-bottom:7px}
+  .stats{display:flex;gap:7px;flex-wrap:wrap}
+  .pill{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:3px 8px;background:rgba(0,0,0,.34);border:1px solid rgba(255,255,255,.14);font-size:12px;font-weight:800}
+  .pill.hp{color:#ffb3bd}.pill.energy{color:#ffe08a}.pill.deck{color:#bfe3ff}
+  .center-status{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:8px}
+  .turn-badge{font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--gold);font-weight:900}
+  .message{font-family:Georgia,serif;font-size:25px;line-height:1.15;margin:5px 0 6px;max-width:520px}
+  .hint{color:var(--muted);font-size:13px;line-height:1.45;max-width:560px}
+  .enemy-hand{display:flex;justify-content:center;gap:7px;min-height:58px;margin:10px 0 2px;position:relative;z-index:1}
+  .card-back{
+    width:42px;height:58px;border-radius:8px;border:1px solid rgba(255,220,150,.65);
+    background:
+      radial-gradient(circle at center,rgba(255,200,87,.95) 0 5px,transparent 6px),
+      repeating-linear-gradient(45deg,rgba(255,255,255,.13) 0 3px,transparent 3px 8px),
+      linear-gradient(145deg,#5b2333,#24162f);
+    box-shadow:0 8px 16px rgba(0,0,0,.35);transform:rotate(-3deg)
+  }
+  .card-back:nth-child(even){transform:rotate(3deg) translateY(3px)}
+  .board-label{display:flex;justify-content:space-between;color:#e9dcc2;font-size:12px;font-weight:850;letter-spacing:.12em;text-transform:uppercase;margin:8px 4px 6px;position:relative;z-index:1}
+  .board{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;min-height:150px;position:relative;z-index:1}
+  .slot{border:1.5px dashed rgba(255,255,255,.16);border-radius:18px;background:rgba(0,0,0,.16);min-height:148px;display:grid;place-items:center;color:rgba(255,247,232,.28);font-size:25px}
+  .creature{
+    position:relative;border-radius:18px;padding:11px 12px 10px;min-height:148px;text-align:left;cursor:pointer;overflow:hidden;
+    border:1px solid rgba(255,255,255,.38);box-shadow:0 14px 28px rgba(0,0,0,.34),inset 0 1px rgba(255,255,255,.35);
+    transition:transform .16s,box-shadow .16s,filter .16s;animation:pop .28s ease both
+  }
+  .creature:hover{transform:translateY(-3px)}
+  .creature.fire{background:linear-gradient(160deg,#8f2d1d,#45151f 72%)}
+  .creature.frost{background:linear-gradient(160deg,#256b8f,#172f52 72%)}
+  .creature.storm{background:linear-gradient(160deg,#6d4bb5,#2b1b55 72%)}
+  .creature.grove{background:linear-gradient(160deg,#2e7d4f,#173d2a 72%)}
+  .creature.shadow{background:linear-gradient(160deg,#4b365f,#1d142b 72%)}
+  .creature.ready{box-shadow:0 0 0 3px rgba(105,229,138,.75),0 16px 32px rgba(0,0,0,.38)}
+  .creature.selected{transform:translateY(-7px) scale(1.025);box-shadow:0 0 0 4px var(--gold),0 20px 38px rgba(0,0,0,.45)}
+  .creature.targetable{box-shadow:0 0 0 3px rgba(255,93,115,.85),0 0 30px rgba(255,93,115,.42)}
+  .creature.exhausted{filter:saturate(.55) brightness(.78)}
+  .creature .art{font-size:43px;line-height:1;text-align:center;margin:2px 0 5px;text-shadow:0 8px 18px rgba(0,0,0,.45)}
+  .creature h3{font-size:16px;line-height:1.1;margin:0;text-align:center}
+  .creature .kind{text-align:center;color:rgba(255,247,232,.76);font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;margin-top:3px}
+  .creature .ability{text-align:center;color:#ffe9bd;font-size:11px;line-height:1.3;margin-top:5px;min-height:28px}
+  .combat{position:absolute;left:10px;right:10px;bottom:9px;display:flex;justify-content:space-between;align-items:center}
+  .orb{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-weight:950;border:2px solid rgba(255,255,255,.72);box-shadow:0 6px 14px rgba(0,0,0,.35)}
+  .orb.atk{background:radial-gradient(circle at 35% 25%,#ffe6a3,#f59e0b 65%,#92400e)}
+  .orb.life{background:radial-gradient(circle at 35% 25%,#ffc2ca,#e11d48 65%,#7f1d2d)}
+  .cost{position:absolute;top:8px;left:8px;width:31px;height:31px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 35% 25%,#c7f9ff,#0284c7 65%,#173a6b);border:2px solid rgba(255,255,255,.75);font-weight:950}
+  .element{position:absolute;top:9px;right:10px;font-size:19px}
+  .versus{display:flex;align-items:center;gap:14px;margin:10px 2px 2px;color:var(--gold);font-family:Georgia,serif;font-weight:800;letter-spacing:.18em;position:relative;z-index:1}
+  .versus:before,.versus:after{content:"";height:1px;flex:1;background:linear-gradient(90deg,transparent,rgba(255,200,87,.55),transparent)}
+  .hand-wrap{margin-top:12px;position:relative;z-index:2}
+  .hand-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:8px}
+  .hand-head strong{letter-spacing:.1em;text-transform:uppercase;font-size:12px;color:#e9dcc2}
+  .hand{display:grid;grid-template-columns:repeat(5,minmax(150px,1fr));gap:12px;min-height:190px}
+  .hand-card{
+    position:relative;border-radius:19px;padding:12px 13px 11px;min-height:188px;text-align:left;cursor:pointer;overflow:hidden;
+    border:1px solid rgba(255,255,255,.42);box-shadow:0 16px 34px rgba(0,0,0,.38),inset 0 1px rgba(255,255,255,.35);
+    transition:transform .16s,box-shadow .16s,filter .16s;animation:rise .3s ease both
+  }
+  .hand-card:hover{transform:translateY(-8px) rotate(-.4deg)}
+  .hand-card.fire{background:linear-gradient(165deg,#a83a20,#4a1721 74%)}
+  .hand-card.frost{background:linear-gradient(165deg,#2d7fa8,#182f55 74%)}
+  .hand-card.storm{background:linear-gradient(165deg,#7c56c7,#2d1c5c 74%)}
+  .hand-card.grove{background:linear-gradient(165deg,#35915d,#183f2b 74%)}
+  .hand-card.shadow{background:linear-gradient(165deg,#5b4373,#20152f 74%)}
+  .hand-card.spell{background:linear-gradient(165deg,#315d9f,#33205f 74%)}
+  .hand-card.selected{transform:translateY(-13px);box-shadow:0 0 0 4px var(--gold),0 24px 44px rgba(0,0,0,.5)}
+  .hand-card.unaffordable{filter:grayscale(.55) brightness(.68)}
+  .hand-card .art{font-size:48px;text-align:center;line-height:1;margin:5px 0 7px;text-shadow:0 9px 20px rgba(0,0,0,.45)}
+  .hand-card h3{font-size:17px;line-height:1.12;margin:0;text-align:center;min-height:38px}
+  .hand-card .kind{text-align:center;color:rgba(255,247,232,.78);font-size:11px;font-weight:850;letter-spacing:.09em;text-transform:uppercase}
+  .hand-card .text{text-align:center;color:#fff0cd;font-size:12.5px;line-height:1.42;margin-top:7px;min-height:53px}
+  .key{position:absolute;right:9px;bottom:9px;border:1px solid rgba(255,255,255,.35);border-bottom-width:3px;border-radius:6px;padding:1px 6px;font-size:11px;font-weight:900;background:rgba(0,0,0,.28)}
+  .empty-hand{grid-column:1/-1;border:1.5px dashed rgba(255,255,255,.2);border-radius:18px;display:grid;place-items:center;color:var(--muted);min-height:150px}
+  .bottom{display:grid;grid-template-columns:1fr auto;gap:14px;align-items:stretch;margin-top:13px}
+  .log{border:1px solid rgba(255,255,255,.14);background:rgba(0,0,0,.28);border-radius:16px;padding:10px 13px;color:#eadfc8;font-size:13px;line-height:1.5;min-height:58px}
+  .log strong{color:var(--gold)}
+  .actions{display:flex;gap:9px;align-items:center}
+  .end-turn{font-size:17px;padding:15px 24px;border-radius:17px}
+  .overlay{
+    position:fixed;inset:0;z-index:20;display:grid;place-items:center;padding:24px;
+    background:radial-gradient(circle at 50% 35%,rgba(255,107,53,.28),transparent 34rem),rgba(5,3,10,.78);backdrop-filter:blur(7px)
+  }
+  .overlay[hidden]{display:none}
+  .modal{
+    width:min(760px,100%);border:1px solid rgba(255,200,87,.5);border-radius:30px;padding:38px 44px;text-align:center;
+    background:linear-gradient(160deg,rgba(67,38,67,.96),rgba(20,13,31,.97));box-shadow:0 34px 100px rgba(0,0,0,.65)
+  }
+  .modal .big-icon{font-size:72px;line-height:1;filter:drop-shadow(0 16px 24px rgba(0,0,0,.45))}
+  .modal h2{font-family:Georgia,serif;font-size:58px;line-height:1;margin:12px 0 10px}
+  .modal p{color:#e8dbc2;font-size:17px;line-height:1.6;margin:0 auto 18px;max-width:620px}
+  .rules{display:grid;grid-template-columns:repeat(3,1fr);gap:11px;margin:22px 0;text-align:left}
+  .rule{border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);border-radius:16px;padding:13px}
+  .rule b{display:block;color:var(--gold);margin-bottom:5px}
+  .rule span{color:#e8dbc2;font-size:13px;line-height:1.45}
+  .modal .btn{font-size:17px;padding:13px 24px;margin:3px}
+  .shake{animation:shake .38s ease}
+  @keyframes pop{from{transform:scale(.86);opacity:0}to{transform:scale(1);opacity:1}}
+  @keyframes rise{from{transform:translateY(18px);opacity:0}to{transform:translateY(0);opacity:1}}
+  @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-7px)}55%{transform:translateX(6px)}80%{transform:translateX(-3px)}}
+  /* Compact desktop layout: the full duel, hand, log, and End Turn fit a 1280×800 window. */
+  .app{min-height:0;padding-top:12px;padding-bottom:12px}
+  .topbar{margin-bottom:8px}.sigil{width:42px;height:42px}.brand h1{font-size:27px}
+  .arena{padding:12px 16px 10px}.hero{min-height:78px;padding:9px 12px}.avatar{width:54px;height:54px;flex-basis:54px;font-size:29px}
+  .enemy-hand{min-height:44px;margin-top:6px}.card-back{width:34px;height:46px}
+  .board-label{margin:5px 4px}.board{min-height:118px}.slot{min-height:118px}
+  .creature{min-height:118px;padding:8px 10px}.creature .art{font-size:33px;margin-bottom:2px}
+  .creature h3{font-size:15px}.creature .ability{min-height:20px;margin-top:2px}
+  .versus{margin-top:6px}.hand-wrap{margin-top:8px}.hand-head{margin-bottom:5px}
+  .hand{min-height:166px}.hand-card{min-height:166px;padding:9px 11px 40px}
+  .hand-card .art{font-size:36px;margin:2px 0 4px}.hand-card h3{font-size:16px;min-height:30px}
+  .hand-card .text{font-size:12px;min-height:38px;margin-top:4px}
+  .hand-card .key{right:auto;left:50%;transform:translateX(-50%)}
+  .bottom{margin-top:8px}.log{min-height:50px;padding:8px 12px}
+  @media(min-width:901px) and (max-height:900px){
+    .app{zoom:.84;padding-top:12px}
+    .overlay{zoom:.9}
+  }
+  @media(max-width:900px){
+    .app{padding:12px}.hero-row{grid-template-columns:1fr}.center-status{order:-1}.board{grid-template-columns:repeat(5,minmax(112px,1fr));overflow-x:auto;padding-bottom:5px}
+    .hand{grid-template-columns:repeat(5,minmax(148px,1fr));overflow-x:auto;padding:12px 2px 5px}.bottom{grid-template-columns:1fr}.rules{grid-template-columns:1fr}
+    .brand p{display:none}.modal{padding:28px 22px}.modal h2{font-size:42px}
+  }
+</style>
+</head>
+<body>
+<main class="app" id="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="sigil" aria-hidden="true">🔥</div>
+      <div>
+        <h1>Ember Duel</h1>
+        <p>An original fantasy card duel · summon, cast, and outplay the Ash Oracle</p>
+      </div>
+    </div>
+    <nav class="controls" aria-label="Game controls">
+      <button class="btn" id="helpBtn" type="button">How to play</button>
+      <button class="btn" id="muteBtn" type="button" aria-pressed="false">🔊 Sound on</button>
+      <button class="btn" id="restartBtn" type="button">↻ Restart</button>
+    </nav>
+  </header>
+
+  <section class="arena" aria-label="Ember Duel arena">
+    <div class="hero-row">
+      <article class="hero enemy" id="enemyHero" role="button" tabindex="0" aria-label="Ash Oracle hero"></article>
+      <div class="center-status" aria-live="polite">
+        <div class="turn-badge" id="turnBadge">Your turn</div>
+        <div class="message" id="message">Choose a card to begin.</div>
+        <div class="hint" id="hint">Creatures need one turn before attacking unless they have Charge. Guard creatures must be attacked first.</div>
+      </div>
+      <article class="hero player" id="playerHero" aria-label="Your hero"></article>
+    </div>
+
+    <div class="enemy-hand" id="enemyHand" aria-label="Opponent hand"></div>
+    <div class="board-label"><span>Ash Oracle's creatures</span><span id="enemyBoardCount"></span></div>
+    <div class="board" id="enemyBoard" aria-label="Opponent board"></div>
+    <div class="versus">EMBER ARENA</div>
+    <div class="board-label"><span>Your creatures</span><span id="playerBoardCount"></span></div>
+    <div class="board" id="playerBoard" aria-label="Your board"></div>
+  </section>
+
+  <section class="hand-wrap" aria-label="Your hand">
+    <div class="hand-head">
+      <strong>Your hand · keys 1–5 select / play</strong>
+      <span class="pill energy" id="energyPill"></span>
+    </div>
+    <div class="hand" id="hand"></div>
+  </section>
+
+  <section class="bottom">
+    <div class="log" id="log" aria-live="polite"></div>
+    <div class="actions">
+      <button class="btn" id="cancelBtn" type="button" hidden>Cancel selection</button>
+      <button class="btn primary end-turn" id="endTurnBtn" type="button">End turn ⏎</button>
+    </div>
+  </section>
+</main>
+
+<div class="overlay" id="overlay">
+  <section class="modal" role="dialog" aria-modal="true" aria-labelledby="overlayTitle">
+    <div class="big-icon" id="overlayIcon">🔥</div>
+    <h2 id="overlayTitle">Ember Duel</h2>
+    <p id="overlayText">Face the Ash Oracle in a fast original card duel. Spend energy wisely, protect your hero, and reduce the Oracle from 30 health to zero.</p>
+    <div class="rules" id="rules">
+      <div class="rule"><b>1 · Summon & cast</b><span>Click a card or press 1–5. Blue orbs show energy cost. Targeted spells ask you to choose an enemy.</span></div>
+      <div class="rule"><b>2 · Attack</b><span>Select a glowing creature, then click an enemy creature or the Oracle. Guard must be defeated first.</span></div>
+      <div class="rule"><b>3 · Grow stronger</b><span>You gain one maximum energy each turn, up to 10, and draw a card. Press E to end your turn.</span></div>
+    </div>
+    <button class="btn primary" id="startBtn" type="button">Start duel</button>
+    <button class="btn" id="closeHelpBtn" type="button" hidden>Back to duel</button>
+  </section>
+</div>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const els = {
+  enemyHero:$("enemyHero"), playerHero:$("playerHero"), enemyHand:$("enemyHand"),
+  enemyBoard:$("enemyBoard"), playerBoard:$("playerBoard"), hand:$("hand"),
+  turnBadge:$("turnBadge"), message:$("message"), hint:$("hint"), log:$("log"),
+  energyPill:$("energyPill"), endTurn:$("endTurnBtn"), cancel:$("cancelBtn"),
+  overlay:$("overlay"), overlayIcon:$("overlayIcon"), overlayTitle:$("overlayTitle"),
+  overlayText:$("overlayText"), start:$("startBtn"), closeHelp:$("closeHelpBtn"),
+  rules:$("rules"), mute:$("muteBtn")
+};
+
+const ELEMENTS = {
+  fire:{icon:"🔥",label:"Fire"}, frost:{icon:"❄️",label:"Frost"},
+  storm:{icon:"⚡",label:"Storm"}, grove:{icon:"🌿",label:"Grove"},
+  shadow:{icon:"🌙",label:"Shadow"}, spell:{icon:"✨",label:"Arcane"}
+};
+const TEMPLATES = [
+  {id:"sprite",name:"Cinder Sprite",type:"creature",element:"fire",cost:1,attack:2,health:1,art:"🧚",ability:"Charge",text:"Charge. Can attack immediately."},
+  {id:"fox",name:"Ember Fox",type:"creature",element:"fire",cost:2,attack:3,health:2,art:"🦊",ability:"",text:"A quick hunter with burning paws."},
+  {id:"golem",name:"Basalt Golem",type:"creature",element:"grove",cost:4,attack:3,health:6,art:"🗿",ability:"Guard",text:"Guard. Enemies must attack this first."},
+  {id:"wyvern",name:"Ash Wyvern",type:"creature",element:"fire",cost:6,attack:6,health:5,art:"🐉",ability:"Charge",text:"Charge. Can attack immediately."},
+  {id:"turtle",name:"Frostback Turtle",type:"creature",element:"frost",cost:3,attack:2,health:5,art:"🐢",ability:"Guard",text:"Guard. Enemies must attack this first."},
+  {id:"owl",name:"Moonlit Owl",type:"creature",element:"shadow",cost:3,attack:3,health:3,art:"🦉",ability:"Drain",text:"Drain. Heal your hero for damage dealt."},
+  {id:"knight",name:"Storm Knight",type:"creature",element:"storm",cost:5,attack:5,health:5,art:"🛡️",ability:"",text:"Lightning follows every sword stroke."},
+  {id:"stag",name:"Verdant Stag",type:"creature",element:"grove",cost:4,attack:4,health:4,art:"🦌",ability:"Drain",text:"Drain. Heal your hero for damage dealt."},
+  {id:"imp",name:"Spark Imp",type:"creature",element:"storm",cost:1,attack:1,health:2,art:"👺",ability:"",text:"Small, loud, and surprisingly brave."},
+  {id:"serpent",name:"Tide Serpent",type:"creature",element:"frost",cost:5,attack:4,health:7,art:"🐍",ability:"Guard",text:"Guard. Enemies must attack this first."},
+  {id:"phoenix",name:"Dawn Phoenix",type:"creature",element:"fire",cost:8,attack:8,health:7,art:"🦅",ability:"Charge",text:"Charge. Can attack immediately."},
+  {id:"wisp",name:"Grave Wisp",type:"creature",element:"shadow",cost:2,attack:2,health:3,art:"👻",ability:"Drain",text:"Drain. Heal your hero for damage dealt."},
+  {id:"bolt",name:"Flame Bolt",type:"spell",element:"spell",cost:2,art:"☄️",ability:"Target",text:"Deal 3 damage to an enemy creature or hero.",effect:"damage",amount:3,targeted:true},
+  {id:"nova",name:"Ember Nova",type:"spell",element:"spell",cost:5,art:"💥",ability:"Area",text:"Deal 2 damage to every enemy creature.",effect:"nova",amount:2},
+  {id:"renewal",name:"Verdant Renewal",type:"spell",element:"spell",cost:2,art:"🌱",ability:"Heal",text:"Restore 5 health to your hero.",effect:"heal",amount:5},
+  {id:"insight",name:"Oracle Insight",type:"spell",element:"spell",cost:2,art:"🔮",ability:"Draw",text:"Draw 2 cards.",effect:"draw",amount:2},
+  {id:"surge",name:"Mana Surge",type:"spell",element:"spell",cost:0,art:"💎",ability:"Energy",text:"Gain 2 energy this turn.",effect:"energy",amount:2},
+  {id:"frostbite",name:"Frostbite",type:"spell",element:"spell",cost:3,art:"🧊",ability:"Target",text:"Deal 5 damage to an enemy creature.",effect:"creatureDamage",amount:5,targeted:true}
+];
+const RECIPE = ["sprite","sprite","fox","fox","imp","imp","wisp","wisp","turtle","turtle","owl","owl","golem","golem","stag","knight","serpent","wyvern","phoenix","bolt","bolt","nova","renewal","insight","surge","frostbite"];
+let uid = 1;
+let state = null;
+let audioCtx = null;
+let muted = false;
+let aiTimer = null;
+
+function cloneTemplate(id){
+  const t = TEMPLATES.find(card => card.id === id);
+  return {...t, uid:uid++, currentHealth:t.health || 0, ready:false, attacked:false};
+}
+function shuffled(cards){
+  const a = [...cards];
+  for(let i=a.length-1;i>0;i--){
+    const j = Math.floor(Math.random()*(i+1));
+    [a[i],a[j]] = [a[j],a[i]];
+  }
+  return a;
+}
+function makeDeck(){ return shuffled(RECIPE.map(cloneTemplate)); }
+function side(name, avatar, subtitle){
+  return {name,avatar,subtitle,hp:30,maxHp:30,energy:1,maxEnergy:1,deck:makeDeck(),hand:[],board:[],discard:0,fatigue:0};
+}
+function newGame(startImmediately=true){
+  clearTimeout(aiTimer);
+  uid = 1;
+  state = {
+    player:side("You","🧙","Embercaller"),
+    enemy:side("Ash Oracle","🔮","Keeper of the Ashen Court"),
+    turn:"player", turnNumber:1, selectedHand:null, selectedAttacker:null,
+    pendingSpell:null, over:false, started:startImmediately, log:[]
+  };
+  // The Oracle's first start-of-turn raises this to 1, matching the player's opening energy.
+  state.enemy.energy = 0;
+  state.enemy.maxEnergy = 0;
+  drawCards(state.player,4,false);
+  drawCards(state.enemy,4,false);
+  addLog("The duel begins. You draw four cards and move first.");
+  setMessage("Your move, Embercaller.","Play a card, attack with a ready creature, or press E to end your turn.");
+  render();
+}
+function drawCards(who,count,announce=true){
+  for(let i=0;i<count;i++){
+    if(who.deck.length === 0){
+      who.fatigue += 1;
+      who.hp -= who.fatigue;
+      addLog(`${who.name} has no cards left and takes ${who.fatigue} fatigue damage.`);
+      continue;
+    }
+    const card = who.deck.pop();
+    if(who.hand.length >= 7){
+      who.discard += 1;
+      addLog(`${who.name}'s hand is full; ${card.name} is discarded.`);
+    }else{
+      who.hand.push(card);
+    }
+  }
+  if(announce) checkEnd();
+}
+function addLog(text){
+  state.log.unshift(text);
+  state.log = state.log.slice(0,4);
+}
+function setMessage(main,hint){
+  els.message.textContent = main;
+  if(hint) els.hint.textContent = hint;
+}
+function sound(kind){
+  if(muted) return;
+  try{
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const now = audioCtx.currentTime;
+    const notes = {
+      play:[392,523], attack:[180,90], hit:[120,70], spell:[659,880,1175],
+      turn:[330,440], win:[523,659,784,1047], lose:[392,330,262,196], select:[520]
+    }[kind] || [440];
+    notes.forEach((freq,i)=>{
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = kind === "attack" || kind === "hit" ? "sawtooth" : "sine";
+      osc.frequency.setValueAtTime(freq,now+i*.09);
+      gain.gain.setValueAtTime(.0001,now+i*.09);
+      gain.gain.exponentialRampToValueAtTime(.12,now+i*.09+.018);
+      gain.gain.exponentialRampToValueAtTime(.0001,now+i*.09+.22);
+      osc.connect(gain).connect(audioCtx.destination);
+      osc.start(now+i*.09); osc.stop(now+i*.09+.24);
+    });
+  }catch(e){ /* Audio is optional. */ }
+}
+function heroHTML(who,isEnemy){
+  const guards = who.board.filter(c=>c.ability==="Guard").length;
+  return `
+    <div class="avatar" aria-hidden="true">${who.avatar}</div>
+    <div>
+      <h2>${who.name}</h2>
+      <div class="sub">${who.subtitle}</div>
+      <div class="stats">
+        <span class="pill hp">❤️ ${Math.max(0,who.hp)} / ${who.maxHp}</span>
+        <span class="pill energy">💎 ${who.energy} / ${who.maxEnergy}</span>
+        <span class="pill deck">🂠 ${who.deck.length} deck</span>
+        <span class="pill">🗑️ ${who.discard} discard</span>
+        ${guards ? `<span class="pill">🛡️ ${guards} Guard</span>` : ""}
+      </div>
+    </div>`;
+}
+function creatureHTML(card,owner,index){
+  const selected = owner === "player" && state.selectedAttacker === card.uid;
+  const ready = owner === "player" && state.turn === "player" && card.ready && !card.attacked && !state.over;
+  const targetable = owner === "enemy" && state.turn === "player" && !state.over &&
+    (state.selectedAttacker !== null || state.pendingSpell !== null);
+  const exhausted = card.attacked || !card.ready;
+  return `
+    <button type="button" class="creature ${card.element} ${selected?"selected":""} ${ready?"ready":""} ${targetable?"targetable":""} ${exhausted?"exhausted":""}"
+      data-owner="${owner}" data-index="${index}" aria-label="${card.name}, ${card.attack} attack, ${card.currentHealth} health">
+      <span class="cost">${card.cost}</span><span class="element">${ELEMENTS[card.element].icon}</span>
+      <div class="art">${card.art}</div>
+      <h3>${card.name}</h3>
+      <div class="kind">${ELEMENTS[card.element].label} creature</div>
+      <div class="ability">${card.ability ? card.ability+" · " : ""}${card.ready && !card.attacked ? "Ready" : "Resting"}</div>
+      <span class="combat"><span class="orb atk" title="Attack">${card.attack}</span><span class="orb life" title="Health">${card.currentHealth}</span></span>
+    </button>`;
+}
+function renderBoard(el,who,owner){
+  let html = who.board.map((card,i)=>creatureHTML(card,owner,i)).join("");
+  for(let i=who.board.length;i<5;i++) html += `<div class="slot" aria-hidden="true">✦</div>`;
+  el.innerHTML = html;
+  el.querySelectorAll(".creature").forEach(btn=>{
+    btn.addEventListener("click",()=>onCreatureClick(owner,Number(btn.dataset.index)));
+  });
+}
+function handCardHTML(card,index){
+  const afford = card.cost <= state.player.energy;
+  const selected = state.selectedHand === card.uid || state.pendingSpell === card.uid;
+  const stats = card.type === "creature"
+    ? `<span class="combat"><span class="orb atk">${card.attack}</span><span class="orb life">${card.health}</span></span>` : "";
+  return `
+    <button type="button" class="hand-card ${card.element} ${card.type} ${selected?"selected":""} ${afford?"":"unaffordable"}"
+      data-index="${index}" aria-label="Play ${card.name} for ${card.cost} energy">
+      <span class="cost">${card.cost}</span><span class="element">${ELEMENTS[card.element].icon}</span>
+      <div class="art">${card.art}</div>
+      <h3>${card.name}</h3>
+      <div class="kind">${card.type} · ${ELEMENTS[card.element].label}</div>
+      <div class="text">${card.text}</div>
+      ${stats}<span class="key">${index+1}</span>
+    </button>`;
+}
+function render(){
+  if(!state) return;
+  els.enemyHero.innerHTML = heroHTML(state.enemy,true);
+  els.playerHero.innerHTML = heroHTML(state.player,false);
+  els.enemyHand.innerHTML = state.enemy.hand.map(()=>`<div class="card-back" aria-hidden="true"></div>`).join("");
+  renderBoard(els.enemyBoard,state.enemy,"enemy");
+  renderBoard(els.playerBoard,state.player,"player");
+  $("enemyBoardCount").textContent = `${state.enemy.board.length} / 5`;
+  $("playerBoardCount").textContent = `${state.player.board.length} / 5`;
+  els.hand.innerHTML = state.player.hand.length
+    ? state.player.hand.map(handCardHTML).join("")
+    : `<div class="empty-hand">Your hand is empty. End the turn to draw another card.</div>`;
+  els.hand.querySelectorAll(".hand-card").forEach(btn=>{
+    btn.addEventListener("click",()=>onHandClick(Number(btn.dataset.index)));
+  });
+  els.turnBadge.textContent = state.over ? "Duel complete" :
+    state.turn === "player" ? `Your turn · Round ${state.turnNumber}` : `Oracle's turn · Round ${state.turnNumber}`;
+  els.energyPill.textContent = `💎 Energy ${state.player.energy} / ${state.player.maxEnergy}`;
+  els.endTurn.disabled = state.turn !== "player" || state.over || !state.started;
+  els.cancel.hidden = !(state.selectedHand || state.selectedAttacker || state.pendingSpell);
+  const enemyTargetable = state.turn === "player" && !state.over &&
+    (state.selectedAttacker !== null || state.pendingSpell !== null) &&
+    !state.enemy.board.some(c=>c.ability==="Guard" && c.currentHealth>0);
+  els.enemyHero.classList.toggle("targetable",enemyTargetable);
+  els.log.innerHTML = state.log.map((line,i)=>i===0?`<strong>Latest:</strong> ${line}`:line).join("<br>");
+}
+function clearSelection(){
+  state.selectedHand = null;
+  state.selectedAttacker = null;
+  state.pendingSpell = null;
+}
+function onHandClick(index){
+  if(!state.started || state.over || state.turn !== "player") return;
+  const card = state.player.hand[index];
+  if(!card) return;
+  if(state.pendingSpell === card.uid){
+    clearSelection(); setMessage("Spell cancelled.","Choose another card or attack with a ready creature."); render(); return;
+  }
+  if(card.cost > state.player.energy){
+    setMessage(`Not enough energy for ${card.name}.`,`It costs ${card.cost}; you have ${state.player.energy}. End your turn to grow your energy.`);
+    sound("hit"); render(); return;
+  }
+  if(card.type === "creature" && state.player.board.length >= 5){
+    setMessage("Your board is full.","Attack or end your turn; you can control at most five creatures.");
+    sound("hit"); render(); return;
+  }
+  state.selectedAttacker = null;
+  if(card.targeted){
+    if(card.effect === "creatureDamage" && state.enemy.board.length === 0){
+      setMessage("Frostbite needs an enemy creature.","There is no valid target right now."); render(); return;
+    }
+    state.selectedHand = card.uid;
+    state.pendingSpell = card.uid;
+    setMessage(`Choose a target for ${card.name}.`,card.effect === "damage" ? "Click an enemy creature or the Ash Oracle." : "Click an enemy creature.");
+    sound("select"); render(); return;
+  }
+  playCard(state.player,state.enemy,index);
+  clearSelection();
+  if(!state.over) setMessage("Card played.","Keep attacking, play another card, or end your turn.");
+  render();
+}
+function removeFromHand(who,card){
+  const i = who.hand.findIndex(c=>c.uid===card.uid);
+  if(i >= 0) who.hand.splice(i,1);
+}
+function playCard(who,foe,index,target=null){
+  const card = who.hand[index];
+  if(!card || card.cost > who.energy) return false;
+  who.energy -= card.cost;
+  removeFromHand(who,card);
+  if(card.type === "creature"){
+    card.currentHealth = card.health;
+    card.ready = card.ability === "Charge";
+    card.attacked = false;
+    who.board.push(card);
+    addLog(`${who.name} summons ${card.name} (${card.attack}/${card.health}).`);
+    sound("play");
+  }else{
+    who.discard += 1;
+    castSpell(who,foe,card,target);
+    sound("spell");
+  }
+  cleanupBoards();
+  checkEnd();
+  return true;
+}
+function castSpell(who,foe,card,target){
+  if(card.effect === "damage"){
+    if(target && target.kind === "creature"){
+      damageCreature(foe,target.card,card.amount);
+      addLog(`${who.name} casts ${card.name} on ${target.card.name} for ${card.amount}.`);
+    }else{
+      foe.hp -= card.amount;
+      addLog(`${who.name} casts ${card.name} on ${foe.name} for ${card.amount}.`);
+    }
+  }else if(card.effect === "creatureDamage" && target){
+    damageCreature(foe,target.card,card.amount);
+    addLog(`${who.name} casts ${card.name} on ${target.card.name} for ${card.amount}.`);
+  }else if(card.effect === "nova"){
+    [...foe.board].forEach(c=>damageCreature(foe,c,card.amount));
+    addLog(`${who.name} unleashes ${card.name}, dealing ${card.amount} to every enemy creature.`);
+  }else if(card.effect === "heal"){
+    const before = who.hp;
+    who.hp = Math.min(who.maxHp,who.hp+card.amount);
+    addLog(`${who.name} casts ${card.name} and restores ${who.hp-before} health.`);
+  }else if(card.effect === "draw"){
+    addLog(`${who.name} casts ${card.name} and draws ${card.amount} cards.`);
+    drawCards(who,card.amount,false);
+  }else if(card.effect === "energy"){
+    who.energy += card.amount;
+    addLog(`${who.name} casts ${card.name} and gains ${card.amount} energy.`);
+  }
+}
+function damageCreature(owner,card,amount){
+  card.currentHealth -= amount;
+}
+function cleanupBoards(){
+  [state.player,state.enemy].forEach(who=>{
+    const dead = who.board.filter(c=>c.currentHealth<=0);
+    dead.forEach(c=>addLog(`${c.name} is destroyed.`));
+    who.discard += dead.length;
+    who.board = who.board.filter(c=>c.currentHealth>0);
+  });
+}
+function onCreatureClick(owner,index){
+  if(!state.started || state.over || state.turn !== "player") return;
+  const card = (owner === "player" ? state.player : state.enemy).board[index];
+  if(!card) return;
+  if(owner === "enemy" && state.pendingSpell){
+    const spellIndex = state.player.hand.findIndex(c=>c.uid===state.pendingSpell);
+    const spell = state.player.hand[spellIndex];
+    playCard(state.player,state.enemy,spellIndex,{kind:"creature",card});
+    clearSelection();
+    if(!state.over) setMessage(`${spell.name} resolved.`,"Continue your turn or press E to end it.");
+    render(); return;
+  }
+  if(owner === "player"){
+    if(!card.ready || card.attacked){
+      setMessage(`${card.name} is resting.`,"Creatures can attack the turn after they are summoned, unless they have Charge.");
+      render(); return;
+    }
+    state.selectedAttacker = state.selectedAttacker === card.uid ? null : card.uid;
+    state.selectedHand = null; state.pendingSpell = null;
+    setMessage(state.selectedAttacker ? `${card.name} is ready to strike.` : "Attack cancelled.",
+      state.selectedAttacker ? "Click an enemy creature or the Ash Oracle. Guard creatures block other targets." : "Choose a card or another creature.");
+    sound("select"); render(); return;
+  }
+  if(owner === "enemy" && state.selectedAttacker){
+    const attacker = state.player.board.find(c=>c.uid===state.selectedAttacker);
+    if(attacker) attackCreature(state.player,state.enemy,attacker,card);
+    clearSelection();
+    if(!state.over) setMessage("Attack resolved.","Play another card, attack again with a different creature, or end your turn.");
+    render();
+  }
+}
+function guardBlocks(foe,targetCard){
+  const guards = foe.board.filter(c=>c.ability==="Guard" && c.currentHealth>0);
+  return guards.length > 0 && (!targetCard || targetCard.ability !== "Guard");
+}
+function attackCreature(who,foe,attacker,defender){
+  if(guardBlocks(foe,defender)){
+    if(who === state.player) setMessage("A Guard creature blocks that attack.","Defeat the Guard creature first.");
+    return false;
+  }
+  attacker.attacked = true;
+  damageCreature(foe,defender,attacker.attack);
+  damageCreature(who,attacker,defender.attack);
+  if(attacker.ability === "Drain") who.hp = Math.min(who.maxHp,who.hp+attacker.attack);
+  addLog(`${attacker.name} attacks ${defender.name}: ${attacker.attack} damage dealt, ${defender.attack} taken.`);
+  sound("attack");
+  cleanupBoards(); checkEnd();
+  return true;
+}
+function attackHero(who,foe,attacker){
+  if(guardBlocks(foe,null)){
+    if(who === state.player) setMessage("A Guard creature protects the Oracle.","Defeat the Guard creature before attacking the hero.");
+    return false;
+  }
+  attacker.attacked = true;
+  foe.hp -= attacker.attack;
+  if(attacker.ability === "Drain") who.hp = Math.min(who.maxHp,who.hp+attacker.attack);
+  addLog(`${attacker.name} strikes ${foe.name} for ${attacker.attack}.`);
+  sound("attack");
+  checkEnd();
+  return true;
+}
+function onEnemyHeroClick(){
+  if(!state.started || state.over || state.turn !== "player") return;
+  if(state.pendingSpell){
+    const spellIndex = state.player.hand.findIndex(c=>c.uid===state.pendingSpell);
+    const spell = state.player.hand[spellIndex];
+    if(spell.effect !== "damage"){
+      setMessage(`${spell.name} cannot target a hero.`,"Choose an enemy creature instead."); render(); return;
+    }
+    playCard(state.player,state.enemy,spellIndex,{kind:"hero"});
+    clearSelection();
+    if(!state.over) setMessage("Flame Bolt strikes the Oracle.","Continue your turn or press E to end it.");
+    render(); return;
+  }
+  if(state.selectedAttacker){
+    const attacker = state.player.board.find(c=>c.uid===state.selectedAttacker);
+    if(attacker && attackHero(state.player,state.enemy,attacker)){
+      clearSelection();
+      if(!state.over) setMessage("Direct hit!","The Oracle is closer to defeat. Continue or end your turn.");
+    }
+    render();
+  }
+}
+function startTurn(who){
+  who.maxEnergy = Math.min(10,who.maxEnergy+1);
+  who.energy = who.maxEnergy;
+  who.board.forEach(c=>{c.ready=true;c.attacked=false;});
+  drawCards(who,1,false);
+}
+function endPlayerTurn(){
+  if(!state.started || state.over || state.turn !== "player") return;
+  clearSelection();
+  state.turn = "enemy";
+  setMessage("The Ash Oracle is thinking…","Watch the board: the Oracle will summon, cast, and attack.");
+  addLog("You end your turn.");
+  sound("turn"); render();
+  aiTimer = setTimeout(aiTurn,750);
+}
+function aiChooseTarget(spell){
+  if(spell.effect === "creatureDamage"){
+    return [...state.player.board].sort((a,b)=>b.attack-a.attack)[0] || null;
+  }
+  if(spell.effect === "damage"){
+    const killable = state.player.board.filter(c=>c.currentHealth<=spell.amount).sort((a,b)=>b.attack-a.attack)[0];
+    if(killable) return killable;
+    if(state.player.hp <= spell.amount) return null;
+    const threat = [...state.player.board].sort((a,b)=>b.attack-a.attack)[0];
+    return threat && threat.attack >= 5 ? threat : null;
+  }
+  return null;
+}
+function aiPlayCards(){
+  let played = true;
+  let guard = 0;
+  while(played && !state.over && guard++ < 12){
+    played = false;
+    const affordable = state.enemy.hand
+      .map((card,index)=>({card,index}))
+      .filter(({card})=>card.cost<=state.enemy.energy)
+      .filter(({card})=>card.type!=="creature" || state.enemy.board.length<5)
+      .sort((a,b)=>{
+        const score = c => c.type==="creature" ? c.cost*2+c.attack : (c.effect==="nova" && state.player.board.length<2 ? -10 : c.cost+2);
+        return score(b.card)-score(a.card);
+      });
+    for(const choice of affordable){
+      const card = choice.card;
+      if(card.effect === "heal" && state.enemy.hp > 22) continue;
+      if(card.effect === "nova" && state.player.board.length === 0) continue;
+      if(card.effect === "creatureDamage" && state.player.board.length === 0) continue;
+      const targetCard = card.targeted ? aiChooseTarget(card) : null;
+      const index = state.enemy.hand.findIndex(c=>c.uid===card.uid);
+      if(playCard(state.enemy,state.player,index,targetCard?{kind:"creature",card:targetCard}:{kind:"hero"})){
+        played = true;
+        break;
+      }
+    }
+  }
+}
+function aiAttack(){
+  const attackers = [...state.enemy.board].filter(c=>c.ready&&!c.attacked);
+  for(const attacker of attackers){
+    if(state.over) break;
+    if(!state.enemy.board.includes(attacker)) continue;
+    const guards = state.player.board.filter(c=>c.ability==="Guard");
+    let target = null;
+    if(guards.length){
+      target = [...guards].sort((a,b)=>a.currentHealth-b.currentHealth)[0];
+    }else{
+      const favorable = state.player.board
+        .filter(c=>c.currentHealth<=attacker.attack && c.attack>=3)
+        .sort((a,b)=>b.attack-a.attack)[0];
+      const lethal = state.player.hp <= attacker.attack;
+      target = lethal ? null : favorable;
+    }
+    if(target) attackCreature(state.enemy,state.player,attacker,target);
+    else attackHero(state.enemy,state.player,attacker);
+  }
+}
+function aiTurn(){
+  if(state.over) return;
+  startTurn(state.enemy);
+  addLog("The Ash Oracle begins a new turn.");
+  render();
+  aiTimer = setTimeout(()=>{
+    if(state.over) return;
+    aiPlayCards(); render();
+    aiTimer = setTimeout(()=>{
+      if(state.over) return;
+      aiAttack(); render();
+      aiTimer = setTimeout(()=>{
+        if(state.over) return;
+        state.turn = "player";
+        state.turnNumber += 1;
+        startTurn(state.player);
+        clearSelection();
+        setMessage("Your turn.","Your energy refreshed and you drew a card. Find the winning line.");
+        addLog(`Round ${state.turnNumber}: your energy is ${state.player.energy}.`);
+        sound("turn"); render(); checkEnd();
+      },650);
+    },700);
+  },650);
+}
+function showOverlay(kind){
+  els.overlay.hidden = false;
+  els.rules.hidden = kind !== "title" && kind !== "help";
+  els.start.hidden = kind === "help";
+  els.closeHelp.hidden = kind !== "help";
+  if(kind === "title"){
+    els.overlayIcon.textContent = "🔥";
+    els.overlayTitle.textContent = "Ember Duel";
+    els.overlayText.textContent = "Face the Ash Oracle in a fast original card duel. Spend energy wisely, protect your hero, and reduce the Oracle from 30 health to zero.";
+    els.start.textContent = "Start duel";
+  }else if(kind === "help"){
+    els.overlayIcon.textContent = "📖";
+    els.overlayTitle.textContent = "How to play";
+    els.overlayText.textContent = "Keyboard: 1–5 select or play a hand card, E ends your turn, R restarts, and M toggles sound. Mouse: click cards, attackers, and targets.";
+  }else if(kind === "win"){
+    els.overlayIcon.textContent = "🏆";
+    els.overlayTitle.textContent = "Victory!";
+    els.overlayText.textContent = `The Ash Oracle falls in round ${state.turnNumber}. You finish with ${Math.max(0,state.player.hp)} health and ${state.player.board.length} creatures standing.`;
+    els.start.textContent = "Play again";
+  }else if(kind === "lose"){
+    els.overlayIcon.textContent = "🌑";
+    els.overlayTitle.textContent = "Defeat";
+    els.overlayText.textContent = `The Oracle's embers overwhelm you in round ${state.turnNumber}. Shuffle up and try a different curve of creatures and spells.`;
+    els.start.textContent = "Try again";
+  }
+}
+function checkEnd(){
+  if(!state || state.over) return false;
+  if(state.enemy.hp <= 0 && state.player.hp > 0){
+    state.over = true; clearSelection();
+    setMessage("Victory! The Oracle falls.","Start another duel whenever you are ready.");
+    addLog("Victory: the Ash Oracle reaches 0 health.");
+    sound("win"); render(); showOverlay("win"); return true;
+  }
+  if(state.player.hp <= 0){
+    state.over = true; clearSelection();
+    setMessage("Defeat. The embers fade.","Restart and try protecting your hero with Guard creatures.");
+    addLog("Defeat: your hero reaches 0 health.");
+    sound("lose"); render(); showOverlay("lose"); return true;
+  }
+  return false;
+}
+function setupShot(kind){
+  newGame(kind !== "title");
+  els.overlay.hidden = true;
+  if(kind === "title"){
+    state.started = false;
+    showOverlay("title");
+  }else if(kind === "early"){
+    state.turnNumber = 2;
+    state.player.hand = ["sprite","fox","bolt","turtle"].map(cloneTemplate);
+    state.enemy.hand = ["imp","wisp","owl","golem"].map(cloneTemplate);
+    state.player.energy = 2; state.player.maxEnergy = 2;
+    state.enemy.energy = 2; state.enemy.maxEnergy = 2;
+    setMessage("Your move, Embercaller.","Summon a creature or save energy for a stronger play.");
+    addLog("Round 2 begins. Your hand offers speed, Guard, and removal.");
+  }else if(kind === "mid"){
+    state.turnNumber = 6;
+    state.player.hp = 21; state.enemy.hp = 17;
+    state.player.maxEnergy = 6; state.player.energy = 4;
+    state.enemy.maxEnergy = 6; state.enemy.energy = 1;
+    state.player.board = ["golem","owl","fox"].map(id=>{const c=cloneTemplate(id);c.ready=true;return c;});
+    state.player.board[1].currentHealth = 2;
+    state.enemy.board = ["turtle","knight","wisp"].map(id=>{const c=cloneTemplate(id);c.ready=true;return c;});
+    state.enemy.board[0].currentHealth = 3;
+    state.player.hand = ["bolt","stag","insight","sprite"].map(cloneTemplate);
+    state.enemy.hand = ["wyvern","nova","imp"].map(cloneTemplate);
+    state.selectedAttacker = state.player.board[2].uid;
+    setMessage("Ember Fox is ready to strike.","The Frostback Turtle has Guard, so it must be defeated before the Oracle can be attacked.");
+    addLog("Mid-duel: both heroes are wounded and Guard creatures hold the line.");
+  }else if(kind === "win"){
+    state.turnNumber = 8;
+    state.player.hp = 14; state.enemy.hp = 0;
+    state.player.board = ["wyvern","stag","golem"].map(id=>{const c=cloneTemplate(id);c.ready=true;return c;});
+    state.enemy.board = ["turtle"].map(id=>{const c=cloneTemplate(id);c.currentHealth=2;return c;});
+    state.player.hand = ["renewal","sprite"].map(cloneTemplate);
+    state.enemy.hand = ["nova"].map(cloneTemplate);
+    addLog("Ash Wyvern delivers the final blow.");
+    checkEnd();
+  }
+  render();
+}
+
+els.enemyHero.addEventListener("click",onEnemyHeroClick);
+els.enemyHero.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();onEnemyHeroClick();}});
+els.endTurn.addEventListener("click",endPlayerTurn);
+els.cancel.addEventListener("click",()=>{
+  clearSelection(); setMessage("Selection cancelled.","Choose a card or a ready creature."); render();
+});
+$("restartBtn").addEventListener("click",()=>{
+  newGame(true); els.overlay.hidden = true; sound("turn");
+});
+$("helpBtn").addEventListener("click",()=>showOverlay("help"));
+els.closeHelp.addEventListener("click",()=>{
+  els.overlay.hidden = true;
+  if(!state.started) showOverlay("title");
+});
+els.start.addEventListener("click",()=>{
+  if(state && state.started && !state.over){
+    els.overlay.hidden = true; return;
+  }
+  newGame(true); els.overlay.hidden = true; sound("play");
+});
+els.mute.addEventListener("click",()=>{
+  muted = !muted;
+  els.mute.textContent = muted ? "🔇 Sound off" : "🔊 Sound on";
+  els.mute.setAttribute("aria-pressed",String(muted));
+  if(!muted) sound("select");
+});
+document.addEventListener("keydown",e=>{
+  if(e.repeat) return;
+  const key = e.key.toLowerCase();
+  if(key >= "1" && key <= "5"){
+    if(els.overlay.hidden) onHandClick(Number(key)-1);
+  }else if(key === "e"){
+    if(els.overlay.hidden) endPlayerTurn();
+  }else if(key === "r"){
+    newGame(true); els.overlay.hidden = true; sound("turn");
+  }else if(key === "m"){
+    els.mute.click();
+  }else if(key === "escape"){
+    if(!els.overlay.hidden && state.started && !state.over) els.overlay.hidden = true;
+    else { clearSelection(); render(); }
+  }
+});
+
+const shot = new URLSearchParams(location.search).get("shot");
+if(["title","early","mid","win"].includes(shot)){
+  setupShot(shot);
+}else{
+  newGame(false);
+  showOverlay("title");
+}
+</script>
+</body>
+</html>
